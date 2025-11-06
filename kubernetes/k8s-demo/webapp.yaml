@@ -1,0 +1,56 @@
+# for Deployment and Service
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp-deployment
+  labels:
+    app: webapp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webapp    # all pods that match this label belong to this deployment 
+  template:          # configures pod within Deployment
+    metadata:
+      labels:
+        app: webapp
+    spec:
+      containers:         # create pods with "mongo:5.0" image
+      - name: webapp
+        image: nanajanashia/k8s-demo-app:v1.0
+        ports:
+        - containerPort: 3000
+        env: 
+        - name: USER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: mongo-secret
+              key: mongo-user
+        - name: USER_PWD
+          valueFrom:
+            secretKeyRef:
+              name: mongo-secret
+              key: mongo-password
+        - name: DB_URL
+          valueFrom: 
+            configMapKeyRef:
+              name: mongo-config
+              key: mongo-url
+
+---                  # every application needs a service in k8s, "- - -" seperates a YAML files within one config file
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: webapp-service
+spec:
+  type: NodePort      # Service type: intrnal Service or external Service. Default = ClusterIP (type: ClusterIP), but type: nodePort --> will make it external 
+  selector:      # this is for selecting the endpoint pods to froward the request to
+    app.kubernetes.io/name: webapp       # this is how the selector find the specifit pods (that belongs to that Service) to forward the request to 
+  ports:
+    - protocol: TCP
+      port: 3000  # port of the Service, just to keep things simple and for the sake of common practice we can set the same port 3000
+      targetPort: 3000         # port of the pods that belong to the Service. targetPort should be the same as containerPort: 3000 and that's where the Service forwards the reqursts to
+      nodePort: 30001  # must be from the range 30000-32767, this a port which will open on Kubernetes Node, on which the app will be accessibly from outside (browser)
+      # so on NodeIP:NodePort combination we can access to our app from outside

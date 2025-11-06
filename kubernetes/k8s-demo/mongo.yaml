@@ -1,0 +1,47 @@
+# for Deployment and Service
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo-deployment
+  labels:
+    app: mongo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo      # all pods that match this label belong to this deployment 
+  template:          # configures pod within Deployment
+    metadata:
+      labels:
+        app: mongo
+    spec:
+      containers:         # create pods with "mongo:5.0" image
+      - name: mongodb
+        image: mongo:5.0
+        ports:
+        - containerPort: 27017
+        env: 
+        - name: MONGO_INITDB_ROOT_USERNAME 
+          valueFrom:
+            secretKeyRef: 
+              name: mongo-secret
+              key: mongo-user
+        - name: MONGO_INITDB_ROOT_PASSWORD 
+          valueFrom:
+            secretKeyRef: 
+              name: mongo-secret
+              key: mongo-password
+---                  # every application needs a service in k8s, "- - -" seperates a YAML files within one config file
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-service
+spec:
+  selector:    # this is for selecting the endpoint pods to froward the request to
+    app.kubernetes.io/name: mongo       # this is how the selector find the specifit pods (that belongs to that Service) to forward the request to 
+  ports:
+    - protocol: TCP
+      port: 27017  # port of the Service, just to keep things simple and for the sake of common practice we can set the same port 27017
+      targetPort: 27017         # port of the pods that belong to the Service. targetPort should be the same as containerPort: 27017 and that's where the Service forwards the reqursts to
